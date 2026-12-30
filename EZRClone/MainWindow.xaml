@@ -53,6 +53,13 @@
                                  Command="{Binding NavigateCommand}"
                                  CommandParameter="Browse" />
                     <RadioButton Style="{DynamicResource NavButtonStyle}"
+                                 Content="&#xE9D2;"
+                                 Tag="Usage"
+                                 GroupName="MainNav"
+                                 IsChecked="{Binding SelectedNav, Converter={StaticResource SelectedNavToBool}, ConverterParameter=Usage}"
+                                 Command="{Binding NavigateCommand}"
+                                 CommandParameter="Usage" />
+                    <RadioButton Style="{DynamicResource NavButtonStyle}"
                                  Content="&#xE721;"
                                  Tag="Search"
                                  GroupName="MainNav"

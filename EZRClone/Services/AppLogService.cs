@@ -6,15 +6,22 @@ namespace EZRClone.Services;
 
 public class AppLogService : IAppLogService
 {
-    private static readonly string AppDataDir =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "EZRClone");
-
-    private static readonly string HistoryPath =
-        Path.Combine(AppDataDir, "run-history.json");
-
+    private readonly string _appDataDir;
+    private readonly string _historyPath;
     private readonly List<AppLogEntry> _sessionEntries = new();
     private readonly List<AppLogEntry> _historyEntries = new();
     private readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
+
+    public AppLogService()
+        : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "EZRClone"))
+    {
+    }
+
+    public AppLogService(string appDataDir)
+    {
+        _appDataDir = appDataDir;
+        _historyPath = Path.Combine(appDataDir, "run-history.json");
+    }
 
     public event EventHandler<AppLogEntry>? SessionEntryAdded;
     public event EventHandler? HistoryChanged;
@@ -46,12 +53,12 @@ public class AppLogService : IAppLogService
     {
         _historyEntries.Clear();
 
-        if (!File.Exists(HistoryPath))
+        if (!File.Exists(_historyPath))
             return;
 
         try
         {
-            var json = await File.ReadAllTextAsync(HistoryPath);
+            var json = await File.ReadAllTextAsync(_historyPath);
             var entries = JsonSerializer.Deserialize<List<AppLogEntry>>(json, _jsonOptions) ?? new List<AppLogEntry>();
             _historyEntries.AddRange(entries.OrderByDescending(e => e.Timestamp));
         }
@@ -70,8 +77,8 @@ public class AppLogService : IAppLogService
 
     private async Task SaveHistoryAsync()
     {
-        Directory.CreateDirectory(AppDataDir);
+        Directory.CreateDirectory(_appDataDir);
         var json = JsonSerializer.Serialize(_historyEntries, _jsonOptions);
-        await File.WriteAllTextAsync(HistoryPath, json);
+        await File.WriteAllTextAsync(_historyPath, json);
     }
 }

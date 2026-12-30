@@ -1,0 +1,183 @@
+<UserControl x:Class="EZRClone.Views.UsageView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:models="clr-namespace:EZRClone.Models"
+             xmlns:vm="clr-namespace:EZRClone.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance vm:RemoteUsageViewModel}"
+             Loaded="OnLoaded"
+             Background="{DynamicResource BackgroundBrush}">
+    <UserControl.Resources>
+        <HierarchicalDataTemplate DataType="{x:Type models:RemoteUsageNode}"
+                                  ItemsSource="{Binding Children}">
+            <DockPanel LastChildFill="True" MinWidth="220">
+                <TextBlock DockPanel.Dock="Right"
+                           Text="{Binding DisplaySize}"
+                           Margin="12,0,0,0"
+                           Foreground="{DynamicResource ForegroundSecondaryBrush}"/>
+                <TextBlock Text="{Binding Name}"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource ForegroundBrush}"/>
+            </DockPanel>
+        </HierarchicalDataTemplate>
+        <Style TargetType="TreeViewItem">
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
+            <Setter Property="Padding" Value="2"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Usage"
+                           FontSize="22"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource ForegroundBrush}"/>
+                <TextBlock Text="Scan a remote folder for size, file count, and oldest files so you can decide what to clean."
+                           FontSize="11"
+                           Margin="0,4,0,0"
+                           Foreground="{DynamicResource ForegroundSecondaryBrush}"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="Scan" Style="{DynamicResource AccentButton}"
+                        Command="{Binding ScanCommand}"
+                        Padding="12,6" Margin="0,0,8,0"/>
+                <Button Content="Cancel"
+                        Command="{Binding CancelCommand}"
+                        Padding="12,6"/>
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1" Margin="0,16,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="220"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Remote:" FontSize="14" VerticalAlignment="Center" Margin="0,0,10,0"
+                       Foreground="{DynamicResource ForegroundBrush}"/>
+            <ComboBox Grid.Column="1" ItemsSource="{Binding AvailableRemotes}"
+                      SelectedItem="{Binding SelectedRemote}" Padding="8"/>
+            <TextBlock Grid.Column="3" Text="Folder:" FontSize="14" VerticalAlignment="Center" Margin="0,0,10,0"
+                       Foreground="{DynamicResource ForegroundBrush}"/>
+            <TextBox Grid.Column="4" Text="{Binding ScanPath, UpdateSourceTrigger=PropertyChanged}"
+                     Padding="8" VerticalAlignment="Center"
+                     ToolTip="Leave blank to scan the whole remote. Example: backups/2024"/>
+        </Grid>
+
+        <TextBlock Grid.Row="2"
+                   Text="{Binding StatusMessage}"
+                   Margin="0,12,0,12"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource ForegroundSecondaryBrush}"/>
+
+        <Grid Grid.Row="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="340"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1">
+                <TreeView ItemsSource="{Binding RootNodes}"
+                          SelectedItemChanged="OnTreeSelected"
+                          Background="Transparent"
+                          BorderThickness="0"
+                          Foreground="{DynamicResource ForegroundBrush}"/>
+            </Border>
+
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <Border Padding="16"
+                        Background="{DynamicResource SurfaceBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1"
+                        Margin="0,0,0,12">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Visible"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SelectedNode}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel DataContext="{Binding SelectedNode}">
+                        <TextBlock Text="{Binding Name}"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ForegroundBrush}"/>
+                        <TextBlock Margin="0,8,0,0" Foreground="{DynamicResource ForegroundBrush}">
+                            <Run Text="Size:"/>
+                            <Run Text="{Binding DisplaySize, Mode=OneWay}"/>
+                            <Run Text="  •  Files:"/>
+                            <Run Text="{Binding DisplayFileCount, Mode=OneWay}"/>
+                        </TextBlock>
+                        <TextBlock Margin="0,8,0,0" Foreground="{DynamicResource ForegroundBrush}" TextWrapping="Wrap">
+                            <Run Text="Oldest file:"/>
+                            <Run Text="{Binding DisplayOldest, Mode=OneWay}"/>
+                            <Run Text="  "/>
+                            <Run Text="{Binding OldestFilePath, Mode=OneWay}"/>
+                        </TextBlock>
+                        <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource ForegroundSecondaryBrush}" TextWrapping="Wrap">
+                            <Run Text="Newest file:"/>
+                            <Run Text="{Binding DisplayNewest, Mode=OneWay}"/>
+                            <Run Text="  "/>
+                            <Run Text="{Binding NewestFilePath, Mode=OneWay}"/>
+                        </TextBlock>
+                        <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource ForegroundSecondaryBrush}" TextWrapping="Wrap">
+                            <Run Text="Largest file:"/>
+                            <Run Text="{Binding DisplayLargestSize, Mode=OneWay}"/>
+                            <Run Text="  "/>
+                            <Run Text="{Binding LargestFilePath, Mode=OneWay}"/>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="1"
+                        Background="{DynamicResource SurfaceBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1">
+                    <ListView x:Name="ChildListView"
+                              ItemsSource="{Binding SelectedNode.Children}"
+                              Background="Transparent"
+                              BorderThickness="0"
+                              Foreground="{DynamicResource ForegroundBrush}"
+                              GridViewColumnHeader.Click="OnColumnHeaderClick"
+                              MouseDoubleClick="OnChildDoubleClick">
+                        <ListView.View>
+                            <GridView>
+                                <GridViewColumn Header="Name" Width="220" DisplayMemberBinding="{Binding Name}"/>
+                                <GridViewColumn Header="Size" Width="100" DisplayMemberBinding="{Binding DisplaySize}"/>
+                                <GridViewColumn Header="Files" Width="80" DisplayMemberBinding="{Binding DisplayFileCount}"/>
+                                <GridViewColumn Header="Oldest" Width="140" DisplayMemberBinding="{Binding DisplayOldest}"/>
+                            </GridView>
+                        </ListView.View>
+                    </ListView>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

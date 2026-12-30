@@ -14,6 +14,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
 
         try
         {
@@ -32,6 +33,7 @@ public partial class App : Application
             services.AddSingleton<JobsViewModel>();
             services.AddSingleton<BrowseViewModel>();
             services.AddSingleton<SearchViewModel>();
+            services.AddSingleton<RemoteUsageViewModel>();
             services.AddSingleton<LogViewModel>();
 
             services.AddSingleton<MainWindow>();
@@ -48,6 +50,7 @@ public partial class App : Application
 
             var configVm = _serviceProvider.GetRequiredService<ConfigViewModel>();
             var browseVm = _serviceProvider.GetRequiredService<BrowseViewModel>();
+            var usageVm = _serviceProvider.GetRequiredService<RemoteUsageViewModel>();
             var jobsVm = _serviceProvider.GetRequiredService<JobsViewModel>();
             var logVm = _serviceProvider.GetRequiredService<LogViewModel>();
             var mainVm = _serviceProvider.GetRequiredService<MainWindowViewModel>();
@@ -55,6 +58,16 @@ public partial class App : Application
             {
                 browseVm.SelectedRemote = remoteName;
                 mainVm.NavigateCommand.Execute("Browse");
+            };
+            browseVm.OpenUsageRequested = async (remoteName, path) =>
+            {
+                await usageVm.PrepareTargetAsync(remoteName, path);
+                mainVm.NavigateCommand.Execute("Usage");
+            };
+            configVm.OpenUsageRequested = async (remoteName, path) =>
+            {
+                await usageVm.PrepareTargetAsync(remoteName, path);
+                mainVm.NavigateCommand.Execute("Usage");
             };
             jobsVm.OpenJobHistoryRequested = jobId =>
             {
@@ -90,13 +103,26 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    private static void WriteStartupFailure(Exception ex)
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        WriteCrash(e.Exception);
+        MessageBox.Show(
+            $"EZRClone hit an error and recovered.{Environment.NewLine}{Environment.NewLine}{e.Exception.Message}{Environment.NewLine}{Environment.NewLine}A crash log was written beside the app.",
+            "EZRClone Error",
+            MessageBoxButton.OK,
+            MessageBoxImage.Error);
+        e.Handled = true;
+    }
+
+    private static void WriteStartupFailure(Exception ex) => WriteCrash(ex);
+
+    private static void WriteCrash(Exception ex)
     {
         try
         {
-            var logPath = Path.Combine(AppContext.BaseDirectory, "EZRClone-startup-error.txt");
+            var logPath = Path.Combine(AppContext.BaseDirectory, "EZRClone-crash.txt");
             var content = $"{DateTime.Now:u}{Environment.NewLine}{ex}{Environment.NewLine}";
-            File.WriteAllText(logPath, content);
+            File.AppendAllText(logPath, content);
         }
         catch
         {

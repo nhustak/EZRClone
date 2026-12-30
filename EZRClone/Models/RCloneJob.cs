@@ -1,6 +1,8 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+
 namespace EZRClone.Models;
 
-public class RCloneJob
+public partial class RCloneJob : ObservableObject
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string Name { get; set; } = string.Empty;
@@ -42,9 +44,14 @@ public class RCloneJob
     public string? ScheduleCron { get; set; }
 
     // Status
-    public DateTime? LastRun { get; set; }
-    public RCloneJobStatus LastStatus { get; set; } = RCloneJobStatus.NotRun;
-    public string? LastError { get; set; }
+    [ObservableProperty] private DateTime? _lastRun;
+    [ObservableProperty] private RCloneJobStatus _lastStatus = RCloneJobStatus.NotRun;
+    [ObservableProperty] private string? _lastError;
+    [ObservableProperty] private bool _lastWasDryRun;
+    [ObservableProperty] private string? _lastResultSummary;
+    [ObservableProperty] private string? _lastCommandText;
+    [ObservableProperty] private string? _lastOutput;
+    [ObservableProperty] private int? _lastDeletedCount;
 }
 
 public enum RCloneOperation

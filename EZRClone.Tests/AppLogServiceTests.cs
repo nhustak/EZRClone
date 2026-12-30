@@ -10,14 +10,12 @@ public class AppLogServiceTests
     [TestMethod]
     public async Task AddRunHistoryEntryAsync_PersistsAndReloads()
     {
-        var originalAppData = Environment.GetEnvironmentVariable("APPDATA");
         var tempAppData = Path.Combine(Path.GetTempPath(), "EZRCloneTests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempAppData);
-        Environment.SetEnvironmentVariable("APPDATA", tempAppData);
 
         try
         {
-            var service = new AppLogService();
+            var service = new AppLogService(tempAppData);
             var entry = new AppLogEntry
             {
                 Category = "Job Run",
@@ -28,7 +26,7 @@ public class AppLogServiceTests
 
             await service.AddRunHistoryEntryAsync(entry);
 
-            var secondService = new AppLogService();
+            var secondService = new AppLogService(tempAppData);
             await secondService.LoadRunHistoryAsync();
 
             Assert.AreEqual(1, secondService.GetRunHistory().Count);
@@ -38,7 +36,6 @@ public class AppLogServiceTests
         }
         finally
         {
-            Environment.SetEnvironmentVariable("APPDATA", originalAppData);
             if (Directory.Exists(tempAppData))
                 Directory.Delete(tempAppData, true);
         }

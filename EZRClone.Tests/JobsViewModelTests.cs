@@ -84,6 +84,35 @@ public class JobsViewModelTests
         Assert.IsFalse(viewModel.CloneCommand.CanExecute(null));
     }
 
+    [TestMethod]
+    public void ValidateRename_RejectsBlankAndDuplicateNames()
+    {
+        var original = new RCloneJob { Name = "Backup" };
+        var other = new RCloneJob { Name = "Archive" };
+        var jobs = new[] { original, other };
+
+        Assert.AreEqual("Job name is required.", JobsViewModel.ValidateRename(jobs, original, "  "));
+        Assert.AreEqual("A job named 'archive' already exists.", JobsViewModel.ValidateRename(jobs, original, "archive"));
+        Assert.IsNull(JobsViewModel.ValidateRename(jobs, original, "Backup Daily"));
+    }
+
+    [TestMethod]
+    public void ApplyRename_ChangesNameAndMatchingLogPath()
+    {
+        var oldPath = JobsViewModel.BuildLogFilePath("Old Name");
+        var job = new RCloneJob
+        {
+            Name = "Old Name",
+            CreateLogFile = true,
+            LogFilePath = oldPath
+        };
+
+        JobsViewModel.ApplyRename(job, "New Name");
+
+        Assert.AreEqual("New Name", job.Name);
+        Assert.AreEqual(JobsViewModel.BuildLogFilePath("New Name"), job.LogFilePath);
+    }
+
     private static JobsViewModel CreateViewModel(FakeJobStorage storage)
     {
         return new JobsViewModel(

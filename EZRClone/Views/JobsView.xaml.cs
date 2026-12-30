@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using EZRClone.Models;
 using Microsoft.Win32;
 
@@ -16,6 +17,15 @@ public partial class JobsView : UserControl
     {
         if (DataContext is ViewModels.JobsViewModel vm)
             await vm.EnsureInitializedAsync();
+    }
+
+    private void OnJobRightClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is ListBoxItem item)
+        {
+            item.IsSelected = true;
+            item.Focus();
+        }
     }
 
     private void OnOperationSelectionChanged(object sender, SelectionChangedEventArgs e)

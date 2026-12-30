@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EZRClone.Models;
@@ -66,13 +67,29 @@ public partial class LogViewModel : ObservableObject
 
     private void OnSessionEntryAdded(object? sender, AppLogEntry entry)
     {
+        if (TryMarshalToUi(() => OnSessionEntryAdded(sender, entry)))
+            return;
+
         SessionEntries.Insert(0, entry);
         StatusMessage = $"Session events: {SessionEntries.Count} • Run history: {HistoryEntries.Count}";
     }
 
     private void OnHistoryChanged(object? sender, EventArgs e)
     {
+        if (TryMarshalToUi(() => OnHistoryChanged(sender, e)))
+            return;
+
         ReloadHistoryEntries();
+    }
+
+    private static bool TryMarshalToUi(Action action)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
+            return false;
+
+        dispatcher.Invoke(action);
+        return true;
     }
 
     private void ReloadSessionEntries()

@@ -58,6 +58,8 @@ public partial class BrowseViewModel : ObservableObject
         _settingsService = settingsService;
     }
 
+    public Func<string, string, Task>? OpenUsageRequested { get; set; }
+
     public async Task EnsureInitializedAsync()
     {
         if (_isInitialized)
@@ -104,6 +106,15 @@ public partial class BrowseViewModel : ObservableObject
     {
         CurrentPath = segment.Path;
         await LoadDirectoryAsync(segment.Path);
+    }
+
+    [RelayCommand]
+    private async Task ShowUsage()
+    {
+        if (string.IsNullOrWhiteSpace(SelectedRemote) || OpenUsageRequested is null)
+            return;
+
+        await OpenUsageRequested(SelectedRemote, CurrentPath);
     }
 
     [RelayCommand]

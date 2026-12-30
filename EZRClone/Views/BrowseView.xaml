@@ -29,6 +29,9 @@
                        Foreground="{DynamicResource ForegroundBrush}"
                        VerticalAlignment="Center"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Usage" Command="{Binding ShowUsageCommand}"
+                        Padding="12,6" Margin="0,0,10,0"
+                        ToolTip="Scan this location for folder sizes and oldest files"/>
                 <Button Content="📊 Dir Info" Command="{Binding GetDirectoryInfoCommand}"
                         Padding="12,6" Margin="0,0,10,0"
                         ToolTip="Get total file count and size for current directory"/>

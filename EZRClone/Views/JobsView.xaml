@@ -12,6 +12,7 @@
              Background="{DynamicResource BackgroundBrush}">
     <UserControl.Resources>
         <converters:InverseBoolToVisConverter x:Key="InverseBoolToVis"/>
+        <converters:BindingProxy x:Key="ViewModelProxy" Data="{Binding}"/>
     </UserControl.Resources>
 
     <Grid Margin="20">
@@ -32,6 +33,9 @@
                         Padding="12,6" Margin="0,0,10,0"
                         Visibility="{Binding IsEditing, Converter={StaticResource InverseBoolToVis}}"/>
                 <Button Content="Clone" Command="{Binding CloneCommand}"
+                        Padding="12,6" Margin="0,0,10,0"
+                        Visibility="{Binding IsEditing, Converter={StaticResource InverseBoolToVis}}"/>
+                <Button Content="Rename" Command="{Binding RenameCommand}"
                         Padding="12,6" Margin="0,0,10,0"
                         Visibility="{Binding IsEditing, Converter={StaticResource InverseBoolToVis}}"/>
                 <Button Content="📥 Import" Padding="12,6" Margin="0,0,10,0"
@@ -75,6 +79,21 @@
                              Background="Transparent"
                              BorderThickness="0"
                              IsEnabled="{Binding IsEditing, Converter={StaticResource InverseBoolToVis}}">
+                        <ListBox.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Rename" Command="{Binding Data.RenameCommand, Source={StaticResource ViewModelProxy}}"/>
+                                <MenuItem Header="Clone" Command="{Binding Data.CloneCommand, Source={StaticResource ViewModelProxy}}"/>
+                                <MenuItem Header="Edit" Command="{Binding Data.EditJobCommand, Source={StaticResource ViewModelProxy}}"/>
+                                <Separator/>
+                                <MenuItem Header="Run" Command="{Binding Data.RunJobCommand, Source={StaticResource ViewModelProxy}}"/>
+                                <MenuItem Header="Delete" Command="{Binding Data.DeleteJobCommand, Source={StaticResource ViewModelProxy}}"/>
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <EventSetter Event="PreviewMouseRightButtonDown" Handler="OnJobRightClick"/>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <Grid Margin="5">
@@ -225,10 +244,21 @@
                                 <Run Text="Log File:"/>
                                 <Run Text="{Binding LogFilePath, Mode=OneWay}"/>
                             </TextBlock>
-                            <TextBlock FontSize="14" Margin="0,0,0,15"
+                            <TextBlock FontSize="14" Margin="0,0,0,2"
                                        Foreground="{DynamicResource ForegroundBrush}">
                                 <Run Text="Dry Run:"/>
                                 <Run Text="{Binding DryRun, Mode=OneWay}"/>
+                            </TextBlock>
+                            <TextBlock FontSize="14" Margin="0,0,0,2"
+                                       Foreground="{DynamicResource ForegroundBrush}">
+                                <Run Text="Min Age:"/>
+                                <Run Text="{Binding MinAge, Mode=OneWay}"/>
+                            </TextBlock>
+                            <TextBlock FontSize="14" Margin="0,0,0,15"
+                                       Foreground="{DynamicResource ForegroundBrush}"
+                                       TextWrapping="Wrap">
+                                <Run Text="Extra Flags:"/>
+                                <Run Text="{Binding ExtraFlagsText, Mode=OneWay}"/>
                             </TextBlock>
 
                             <TextBlock Text="Last Run" FontSize="12" FontWeight="SemiBold"
@@ -245,6 +275,26 @@
                             <TextBlock Text="{Binding LastError}" FontSize="12" Margin="0,0,0,15"
                                        Foreground="#F44336" TextWrapping="Wrap"/>
 
+                            <TextBlock Text="Last Result" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ForegroundSecondaryBrush}"/>
+                            <TextBlock Text="{Binding LastResultSummary}" FontSize="14" Margin="0,2,0,8"
+                                       Foreground="{DynamicResource ForegroundBrush}" TextWrapping="Wrap"/>
+                            <TextBlock FontSize="12" Margin="0,0,0,8" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource ForegroundSecondaryBrush}">
+                                <Run Text="Command:"/>
+                                <Run Text="{Binding LastCommandText, Mode=OneWay}"/>
+                            </TextBlock>
+                            <TextBox Text="{Binding LastOutput, Mode=OneWay}"
+                                     IsReadOnly="True"
+                                     TextWrapping="Wrap"
+                                     AcceptsReturn="True"
+                                     MinHeight="120"
+                                     MaxHeight="240"
+                                     VerticalScrollBarVisibility="Auto"
+                                     Margin="0,0,0,15"
+                                     FontFamily="Consolas"
+                                     FontSize="11"/>
+
                             <!-- Action buttons -->
                             <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
                                 <Button Content="▶ Run" Style="{StaticResource AccentButton}"
@@ -253,6 +303,8 @@
                                 <Button Content="✏ Edit" Command="{Binding DataContext.EditJobCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                         Padding="15,8" Margin="0,0,10,0"/>
                                 <Button Content="Clone" Command="{Binding DataContext.CloneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        Padding="15,8" Margin="0,0,10,0"/>
+                                <Button Content="Rename" Command="{Binding DataContext.RenameCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                         Padding="15,8" Margin="0,0,10,0"/>
                                 <Button Content="📝 History" Command="{Binding DataContext.OpenHistoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                         Padding="15,8" Margin="0,0,10,0"/>

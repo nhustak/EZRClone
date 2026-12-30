@@ -15,8 +15,10 @@ public class ListViewSortHelper
         ["Name"] = "Name",
         ["Path"] = "Path",
         ["Size"] = "Size",
+        ["Files"] = "FileCount",
         ["Files (all)"] = "FileCount",
-        ["Modified"] = "ModTime"
+        ["Modified"] = "ModTime",
+        ["Oldest"] = "OldestModTime"
     };
 
     public void OnColumnHeaderClick(object sender, RoutedEventArgs e)

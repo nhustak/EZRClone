@@ -52,6 +52,7 @@ public partial class ConfigViewModel : ObservableObject
 
     public Action<string>? NavigateToRemoteBrowse { get; set; }
     public Action? NavigateToSettings { get; set; }
+    public Func<string, string, Task>? OpenUsageRequested { get; set; }
 
     public ConfigViewModel(
         IRCloneConfigService configService,
@@ -215,6 +216,15 @@ public partial class ConfigViewModel : ObservableObject
     {
         if (SelectedRemote is null) return;
         NavigateToRemoteBrowse?.Invoke(SelectedRemote.Name);
+    }
+
+    [RelayCommand]
+    private async Task ShowUsage()
+    {
+        if (SelectedRemote is null || OpenUsageRequested is null)
+            return;
+
+        await OpenUsageRequested(SelectedRemote.Name, string.Empty);
     }
 
     [RelayCommand]

@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using EZRClone.Models;
 using EZRClone.Services;
 using EZRClone.Helpers;
+using EZRClone.Views;
 using RCloneOperationOptions = HotCoreUtility.RClone.RCloneOperationOptions;
 using AppRCloneCommandRequest = EZRClone.Models.RCloneCommandRequest;
 
@@ -124,9 +125,9 @@ public partial class JobsViewModel : ObservableObject
         IsEditing = true;
     }
 
-    private bool CanClone() => SelectedJob is not null && !IsEditing;
+    private bool CanMutateSelectedJob() => SelectedJob is not null && !IsEditing;
 
-    [RelayCommand(CanExecute = nameof(CanClone))]
+    [RelayCommand(CanExecute = nameof(CanMutateSelectedJob))]
     private async Task Clone()
     {
         if (SelectedJob is null)
@@ -138,6 +139,11 @@ public partial class JobsViewModel : ObservableObject
         clone.LastRun = null;
         clone.LastStatus = RCloneJobStatus.NotRun;
         clone.LastError = null;
+        clone.LastWasDryRun = false;
+        clone.LastResultSummary = null;
+        clone.LastCommandText = null;
+        clone.LastOutput = null;
+        clone.LastDeletedCount = null;
         if (clone.CreateLogFile)
             clone.LogFilePath = BuildLogFilePath(clone.Name);
 
@@ -149,9 +155,48 @@ public partial class JobsViewModel : ObservableObject
         StatusMessage = $"Cloned job '{clone.Name}'.";
     }
 
-    partial void OnSelectedJobChanged(RCloneJob? value) => CloneCommand.NotifyCanExecuteChanged();
+    partial void OnSelectedJobChanged(RCloneJob? value) => NotifySelectedJobCommands();
 
-    partial void OnIsEditingChanged(bool value) => CloneCommand.NotifyCanExecuteChanged();
+    partial void OnIsEditingChanged(bool value) => NotifySelectedJobCommands();
+
+    private void NotifySelectedJobCommands()
+    {
+        CloneCommand.NotifyCanExecuteChanged();
+        RenameCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanMutateSelectedJob))]
+    private async Task Rename()
+    {
+        if (SelectedJob is null)
+            return;
+
+        var window = new RenameJobWindow(SelectedJob.Name)
+        {
+            Owner = Application.Current?.MainWindow
+        };
+        if (window.ShowDialog() != true)
+            return;
+
+        var newName = window.JobName.Trim();
+        var validationError = ValidateRename(Jobs, SelectedJob, newName);
+        if (validationError is not null)
+        {
+            StatusMessage = validationError;
+            MessageBox.Show(
+                validationError,
+                "Rename Job",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        ApplyRename(SelectedJob, newName);
+        SortJobs();
+        await _jobStorageService.SaveJobsAsync(Jobs.ToList());
+        SelectedJob = Jobs.FirstOrDefault(job => job.Id == SelectedJob.Id);
+        StatusMessage = $"Renamed job to '{newName}'.";
+    }
 
     [RelayCommand]
     private void EditJob()
@@ -220,27 +265,28 @@ public partial class JobsViewModel : ObservableObject
     [RelayCommand]
     private async Task RunJobAsync()
     {
-        if (SelectedJob == null || IsRunning) return;
+        var job = SelectedJob;
+        if (job is null || IsRunning) return;
 
-        var validationError = ValidateJob(SelectedJob, isRunValidation: true);
+        var validationError = ValidateJob(job, isRunValidation: true);
         if (validationError is not null)
         {
             StatusMessage = validationError;
             return;
         }
 
-        var effectiveDryRun = SelectedJob.DryRun;
-        if (SelectedJob.Operation == RCloneOperation.Delete && SelectedJob.LastRun is null && !SelectedJob.DryRun)
-        {
-            effectiveDryRun = _settingsService.Load().DefaultDeleteDryRun;
-        }
+        var effectiveDryRun = job.DryRun;
 
-        if (SelectedJob.Operation == RCloneOperation.Delete)
+        if (job.Operation == RCloneOperation.Delete)
         {
-            var label = effectiveDryRun ? "Run delete job in dry-run mode?" : "Run delete job?";
+            var target = ComposePath(job.SourceIsRemote, job.SourceRemoteName, job.SourcePath);
+            var minAge = string.IsNullOrWhiteSpace(job.MinAge) ? "none" : job.MinAge;
+            var label = effectiveDryRun
+                ? $"Run delete job in DRY-RUN mode?\n\nJob: {job.Name}\nTarget: {target}\nMin-age: {minAge}\n\nNothing will be deleted."
+                : $"Permanently delete files?\n\nJob: {job.Name}\nTarget: {target}\nMin-age: {minAge}\n\nThis is NOT a dry-run.";
             var result = MessageBox.Show(
-                $"{label}\n\nJob: {SelectedJob.Name}",
-                "Confirm Delete Job",
+                label,
+                effectiveDryRun ? "Confirm Delete Dry-Run" : "Confirm Delete Job",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
 
@@ -249,58 +295,76 @@ public partial class JobsViewModel : ObservableObject
         }
 
         IsRunning = true;
-        SelectedJob.LastStatus = RCloneJobStatus.Running;
-        StatusMessage = $"Running '{SelectedJob.Name}'...";
+        job.LastStatus = RCloneJobStatus.Running;
+        job.LastResultSummary = effectiveDryRun
+            ? $"Dry-running '{job.Name}'..."
+            : $"Running '{job.Name}'...";
+        StatusMessage = job.LastResultSummary;
 
         try
         {
-            var args = BuildRCloneArgs(SelectedJob, effectiveDryRun);
+            var args = BuildRCloneArgs(job, effectiveDryRun);
             var request = new AppRCloneCommandRequest
             {
                 Arguments = args,
-                Operation = SelectedJob.Operation.ToString(),
+                Operation = job.Operation.ToString(),
                 Category = "Job",
-                OperationProfile = RCloneOperationProfileHelper.GetJobProfile(SelectedJob.Operation),
+                OperationProfile = RCloneOperationProfileHelper.GetJobProfile(job.Operation),
                 ExecutionOptions = new RCloneOperationOptions
                 {
-                    Transfers = SelectedJob.Operation == RCloneOperation.Delete ? null : SelectedJob.Transfers,
-                    DryRun = effectiveDryRun,
-                    ExtraFlagsText = SelectedJob.ExtraFlagsText
+                    Transfers = job.Operation == RCloneOperation.Delete ? null : job.Transfers
                 },
-                JobId = SelectedJob.Id,
-                JobName = SelectedJob.Name,
+                JobId = job.Id,
+                JobName = job.Name,
                 OnOutput = output =>
                 {
-                    _appLogService.AddSessionEntry(new AppLogEntry
+                    try
                     {
-                        Timestamp = output.Timestamp,
-                        Severity = output.IsError ? AppLogSeverity.Warning : AppLogSeverity.Info,
-                        Category = "Job Output",
-                        Operation = SelectedJob.Operation.ToString(),
-                        JobId = SelectedJob.Id,
-                        JobName = SelectedJob.Name,
-                        Message = output.Text
-                    });
+                        _appLogService.AddSessionEntry(new AppLogEntry
+                        {
+                            Timestamp = output.Timestamp,
+                            Severity = output.IsError ? AppLogSeverity.Warning : AppLogSeverity.Info,
+                            Category = "Job Output",
+                            Operation = job.Operation.ToString(),
+                            JobId = job.Id,
+                            JobName = job.Name,
+                            Message = output.Text
+                        });
+                    }
+                    catch
+                    {
+                        // Never let UI logging kill a running rclone job.
+                    }
                 }
             };
 
             _appLogService.AddSessionEntry(new AppLogEntry
             {
                 Category = "Job",
-                Operation = SelectedJob.Operation.ToString(),
-                JobId = SelectedJob.Id,
-                JobName = SelectedJob.Name,
-                Message = $"Started job '{SelectedJob.Name}'.",
+                Operation = job.Operation.ToString(),
+                JobId = job.Id,
+                JobName = job.Name,
+                Message = effectiveDryRun
+                    ? $"Started dry-run of '{job.Name}'."
+                    : $"Started job '{job.Name}'.",
                 CommandText = string.Join(" ", args)
             });
 
             var result = await _processService.ExecuteDetailedAsync(request);
+            var combinedOutput = RCloneJobRunStats.CombineOutput(result.Output, result.Error);
+            var stats = RCloneJobRunStats.Parse(result.Output, result.Error, effectiveDryRun);
+            var summary = stats.FormatSummary(job.Name, result.IsSuccess);
 
-            SelectedJob.LastStatus = result.IsSuccess ? RCloneJobStatus.Success : RCloneJobStatus.Failed;
-            SelectedJob.LastError = result.IsSuccess
+            job.LastStatus = result.IsSuccess ? RCloneJobStatus.Success : RCloneJobStatus.Failed;
+            job.LastError = result.IsSuccess
                 ? null
                 : FirstNonEmpty(result.Error, result.Output, "rclone returned a non-zero exit code.");
-            SelectedJob.LastRun = DateTime.Now;
+            job.LastRun = DateTime.Now;
+            job.LastWasDryRun = stats.DryRun;
+            job.LastResultSummary = summary;
+            job.LastCommandText = result.CommandText;
+            job.LastOutput = RCloneJobRunStats.TakeTail(combinedOutput);
+            job.LastDeletedCount = stats.DeletedFiles;
 
             await _jobStorageService.SaveJobsAsync(Jobs.ToList());
 
@@ -309,16 +373,14 @@ public partial class JobsViewModel : ObservableObject
                 Timestamp = result.FinishedAt,
                 Severity = result.IsSuccess ? AppLogSeverity.Info : AppLogSeverity.Error,
                 Category = "Job Run",
-                Operation = SelectedJob.Operation.ToString(),
-                Message = result.IsSuccess
-                    ? $"Job '{SelectedJob.Name}' completed successfully."
-                    : $"Job '{SelectedJob.Name}' failed.",
+                Operation = job.Operation.ToString(),
+                Message = summary,
                 CommandText = result.CommandText,
-                OutputSnippet = TakeSnippet(result.Output),
-                ErrorSnippet = TakeSnippet(result.Error),
+                OutputSnippet = RCloneJobRunStats.TakeTail(result.Output),
+                ErrorSnippet = RCloneJobRunStats.TakeTail(result.Error),
                 ExitCode = result.ExitCode,
-                JobId = SelectedJob.Id,
-                JobName = SelectedJob.Name
+                JobId = job.Id,
+                JobName = job.Name
             };
 
             await _appLogService.AddRunHistoryEntryAsync(historyEntry);
@@ -337,30 +399,30 @@ public partial class JobsViewModel : ObservableObject
                 JobName = historyEntry.JobName
             });
 
-            StatusMessage = result.IsSuccess
-                ? $"Job '{SelectedJob.Name}' completed."
-                : $"Job '{SelectedJob.Name}' failed.";
+            StatusMessage = summary;
         }
         catch (Exception ex)
         {
-            SelectedJob.LastStatus = RCloneJobStatus.Failed;
-            SelectedJob.LastError = ex.Message;
-            SelectedJob.LastRun = DateTime.Now;
+            job.LastStatus = RCloneJobStatus.Failed;
+            job.LastError = ex.Message;
+            job.LastRun = DateTime.Now;
+            job.LastResultSummary = $"Job '{job.Name}' failed before completion: {ex.Message}";
+            job.LastOutput = ex.ToString();
             await _jobStorageService.SaveJobsAsync(Jobs.ToList());
 
             var failureEntry = new AppLogEntry
             {
                 Severity = AppLogSeverity.Error,
                 Category = "Job",
-                Operation = SelectedJob.Operation.ToString(),
-                JobId = SelectedJob.Id,
-                JobName = SelectedJob.Name,
-                Message = $"Job '{SelectedJob.Name}' failed before completion.",
+                Operation = job.Operation.ToString(),
+                JobId = job.Id,
+                JobName = job.Name,
+                Message = job.LastResultSummary ?? ex.Message,
                 ErrorSnippet = ex.Message
             };
             _appLogService.AddSessionEntry(failureEntry);
             await _appLogService.AddRunHistoryEntryAsync(failureEntry);
-            StatusMessage = $"Job '{SelectedJob.Name}' failed: {ex.Message}";
+            StatusMessage = job.LastResultSummary;
         }
         finally
         {
@@ -462,6 +524,15 @@ public partial class JobsViewModel : ObservableObject
             args.Add(job.MinAge);
         }
 
+        if (effectiveDryRun &&
+            !job.ExtraFlags.Any(flag => string.Equals(flag, "--dry-run", StringComparison.OrdinalIgnoreCase)))
+        {
+            args.Add("--dry-run");
+        }
+
+        foreach (var flag in job.ExtraFlags.Where(flag => !string.IsNullOrWhiteSpace(flag)))
+            args.Add(flag);
+
         if (job.CreateLogFile && !string.IsNullOrEmpty(job.LogFilePath))
         {
             args.Add("--log-file");
@@ -503,6 +574,32 @@ public partial class JobsViewModel : ObservableObject
             : path;
     }
 
+    internal static string? ValidateRename(IEnumerable<RCloneJob> jobs, RCloneJob job, string newName)
+    {
+        if (string.IsNullOrWhiteSpace(newName))
+            return "Job name is required.";
+
+        if (jobs.Any(existing =>
+            existing.Id != job.Id &&
+            string.Equals(existing.Name, newName, StringComparison.OrdinalIgnoreCase)))
+        {
+            return $"A job named '{newName}' already exists.";
+        }
+
+        return null;
+    }
+
+    internal static void ApplyRename(RCloneJob job, string newName)
+    {
+        var oldName = job.Name;
+        job.Name = newName.Trim();
+        if (job.CreateLogFile &&
+            string.Equals(job.LogFilePath, BuildLogFilePath(oldName), StringComparison.OrdinalIgnoreCase))
+        {
+            job.LogFilePath = BuildLogFilePath(job.Name);
+        }
+    }
+
     private static RCloneJob CopyJob(RCloneJob job)
     {
         return new RCloneJob
@@ -529,11 +626,16 @@ public partial class JobsViewModel : ObservableObject
             ScheduleCron = job.ScheduleCron,
             LastRun = job.LastRun,
             LastStatus = job.LastStatus,
-            LastError = job.LastError
+            LastError = job.LastError,
+            LastWasDryRun = job.LastWasDryRun,
+            LastResultSummary = job.LastResultSummary,
+            LastCommandText = job.LastCommandText,
+            LastOutput = job.LastOutput,
+            LastDeletedCount = job.LastDeletedCount
         };
     }
 
-    private static string BuildLogFilePath(string jobName)
+    internal static string BuildLogFilePath(string jobName)
     {
         var logDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -560,14 +662,6 @@ public partial class JobsViewModel : ObservableObject
     private void SortJobs()
     {
         Jobs = new ObservableCollection<RCloneJob>(Jobs.OrderBy(j => j.Name, StringComparer.OrdinalIgnoreCase));
-    }
-
-    private static string TakeSnippet(string text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-            return string.Empty;
-
-        return text.Length <= 500 ? text : $"{text[..500]}...";
     }
 
     private static string FirstNonEmpty(params string[] values)

@@ -31,6 +31,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly LogViewModel _logViewModel;
     private readonly BrowseViewModel _browseViewModel;
     private readonly SearchViewModel _searchViewModel;
+    private readonly RemoteUsageViewModel _usageViewModel;
 
     public MainWindowViewModel(
         ConfigViewModel configViewModel,
@@ -38,7 +39,8 @@ public partial class MainWindowViewModel : ObservableObject
         JobsViewModel jobsViewModel,
         LogViewModel logViewModel,
         BrowseViewModel browseViewModel,
-        SearchViewModel searchViewModel)
+        SearchViewModel searchViewModel,
+        RemoteUsageViewModel usageViewModel)
     {
         _configViewModel = configViewModel;
         _settingsViewModel = settingsViewModel;
@@ -46,6 +48,7 @@ public partial class MainWindowViewModel : ObservableObject
         _logViewModel = logViewModel;
         _browseViewModel = browseViewModel;
         _searchViewModel = searchViewModel;
+        _usageViewModel = usageViewModel;
 
         CurrentView = _configViewModel;
     }
@@ -83,6 +86,7 @@ public partial class MainWindowViewModel : ObservableObject
             "Settings" => _settingsViewModel,
             "Jobs" => _jobsViewModel,
             "Browse" => _browseViewModel,
+            "Usage" => _usageViewModel,
             "Search" => _searchViewModel,
             "Log" => _logViewModel,
             _ => _configViewModel

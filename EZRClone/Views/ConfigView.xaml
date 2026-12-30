@@ -113,7 +113,7 @@
                                                 Command="{Binding DataContext.ToggleSensitivePropertyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}">
                                             <Button.Style>
-                                                <Style TargetType="Button">
+                                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                                                     <Setter Property="Visibility" Value="Collapsed" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsSensitive}" Value="True">
@@ -137,6 +137,9 @@
                                     Command="{Binding TestConnectionCommand}" />
                             <Button Content="Browse"
                                     Command="{Binding BrowseRemoteCommand}" Margin="8,0,0,0" />
+                            <Button Content="Usage"
+                                    Command="{Binding ShowUsageCommand}" Margin="8,0,0,0"
+                                    ToolTip="Scan this remote for folder sizes and oldest files" />
                         </StackPanel>
                     </StackPanel>
 
